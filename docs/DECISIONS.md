@@ -43,3 +43,7 @@
 - **Decision:** Generate 384-dim embeddings locally via `fastembed` (ONNX Runtime CPU) with `section + content` inputs; claim/deduplicate PDFs atomically on `content_sha256`; offload parsing/embedding via `asyncio.to_thread()`; bulk-save via `executemany()` inside one Postgres transaction.
 - **Why:** Zero embedding cost, race-safe idempotency with clean retry of failed runs, non-blocking event loop, and no half-indexed documents on mid-run errors.
 - **Trade-off:** `BAAI/bge-small-en-v1.5` truncates inputs past 512 tokens during embedding (full Markdown tables still remain intact in `content` and `search_vector`). `executemany()` trails `COPY` on 50k+ row bulk ETL loads, though it is fast and explicit for hundreds of chunks per filing.
+## ADR-010: Single-Query Hybrid Retrieval (`HNSW` + `GIN`) Fused via RRF (`k=60`)
+- **Decision:** Run vector similarity (`vector_candidates` CTE using pure `ORDER BY <=> LIMIT`) and keyword search (`websearch_to_tsquery` + `ts_rank_cd`) in one Postgres CTE query, fused via `FULL OUTER JOIN` Reciprocal Rank Fusion (`k=60`).
+- **Why:** Combines semantic recall with exact filing jargon (`FY27`, `Note 14`), avoids adding incompatible score scales, preserves HNSW index scan planning, and returns only `top_k` chunk payloads over the wire.
+- **Trade-off:** `websearch_to_tsquery` still ANDs unquoted words, so very long conversational queries rely mostly on the vector leg. No cross-encoder reranker yet (can layer over top RRF hits if evals warrant it).
