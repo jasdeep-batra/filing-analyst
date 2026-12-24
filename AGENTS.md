@@ -20,6 +20,7 @@ Production-grade async Python backend that ingests financial filing PDFs (10-K/1
 - Start infra: `docker compose up -d`
 - Init/verify DB schema: `uv run python -m app.core.init_db`
 - Preview PDF parse/chunks: `uv run python -m app.ingestion.preview <path-to-pdf>`
+- Ingest PDF into Postgres: `uv run python -m app.ingestion.ingest_cli <pdf> --company "<Name>" --type "<10-Q>" --period "<Period>"`
 
 ## Modular Skills (Read When Relevant)
 Before editing code in a specific domain, read the matching skill file in `ai/skills/`:
