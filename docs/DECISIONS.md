@@ -47,3 +47,8 @@
 - **Decision:** Run vector similarity (`vector_candidates` CTE using pure `ORDER BY <=> LIMIT`) and keyword search (`websearch_to_tsquery` + `ts_rank_cd`) in one Postgres CTE query, fused via `FULL OUTER JOIN` Reciprocal Rank Fusion (`k=60`).
 - **Why:** Combines semantic recall with exact filing jargon (`FY27`, `Note 14`), avoids adding incompatible score scales, preserves HNSW index scan planning, and returns only `top_k` chunk payloads over the wire.
 - **Trade-off:** `websearch_to_tsquery` still ANDs unquoted words, so very long conversational queries rely mostly on the vector leg. No cross-encoder reranker yet (can layer over top RRF hits if evals warrant it).
+
+## ADR-011: Pure Python `Decimal` Math Engine (`ROUND_HALF_UP`) With Formula Audit Trail
+- **Decision:** Implement deterministic financial calculations (`pct_change`, `margin_pct`, `bps_change`, `ratio`) in `app/agent/math_tools.py` using Python's built-in `Decimal` (`ROUND_HALF_UP`), rejecting binary `float`, `bool`, and `NaN`/`Infinity`, and returning `MathResult` with an explicit substituted formula string.
+- **Why:** Prevents LLM arithmetic hallucinations and IEEE-754 binary float rounding drift while providing an auditable calculation trace for every derived metric.
+- **Trade-off:** Stricter input handling (`str`, `int`, or `Decimal` only) and using `abs(prior)` for negative-base percentage changes (whereas some analysts report `"N/M"` for loss-to-profit flips).
