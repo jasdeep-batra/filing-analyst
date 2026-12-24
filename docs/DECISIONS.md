@@ -39,3 +39,7 @@
 - **Decision:** Parse PDFs locally with Docling (lazy-imported, `do_table_structure=True`, `do_ocr=False` default), represent internal pipeline structs with `@dataclass(frozen=True, slots=True)`, keep tables as isolated intact chunks, and never merge prose across pages or sections.
 - **Why:** Zero API cost, column-aligned Markdown tables for financial numbers, fast `pytest`/startup via lazy imports, and honest 1-to-1 `page_number` citations.
 - **Trade-off:** Higher RAM/CPU cost than `pypdf`; scanned image PDFs require `--ocr`; very large multi-page tables are not yet split by row with repeated headers.
+## ADR-009: `fastembed` (`BAAI/bge-small-en-v1.5`) + Atomic SHA-256 Claim/Retry + `executemany`
+- **Decision:** Generate 384-dim embeddings locally via `fastembed` (ONNX Runtime CPU) with `section + content` inputs; claim/deduplicate PDFs atomically on `content_sha256`; offload parsing/embedding via `asyncio.to_thread()`; bulk-save via `executemany()` inside one Postgres transaction.
+- **Why:** Zero embedding cost, race-safe idempotency with clean retry of failed runs, non-blocking event loop, and no half-indexed documents on mid-run errors.
+- **Trade-off:** `BAAI/bge-small-en-v1.5` truncates inputs past 512 tokens during embedding (full Markdown tables still remain intact in `content` and `search_vector`). `executemany()` trails `COPY` on 50k+ row bulk ETL loads, though it is fast and explicit for hundreds of chunks per filing.
