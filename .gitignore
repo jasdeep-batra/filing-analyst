@@ -1,0 +1,21 @@
+# Environment & secrets (commit .env.example only)
+.env
+.env.*
+!.env.example
+
+# Python & tooling
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Local PDFs & generated outputs (do not bloat Git)
+data/raw/*.pdf
+data/processed/
+*.log
+
+# OS / Editor noise
+.DS_Store
+Thumbs.db

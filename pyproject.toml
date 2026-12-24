@@ -1,0 +1,35 @@
+[project]
+name = "filing-analyst"
+version = "0.1.0"
+description = "Async financial filing analyst with table-aware parsing, hybrid search, and cited Pydantic outputs."
+readme = "README.md"
+authors = [
+    { name = "jasdeep-batra" },
+]
+requires-python = ">=3.12"
+dependencies = [
+    "asyncpg>=0.32.0",
+    "docling>=2.159.2",
+    "pgvector>=0.5.1",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 88
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "DTZ"]

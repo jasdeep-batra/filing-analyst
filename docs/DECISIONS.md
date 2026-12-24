@@ -1,0 +1,41 @@
+# Architecture Decision Log (ADR)
+
+## ADR-001: `uv` over `pip`/`poetry`
+- **Decision:** Use `uv` with Python 3.12.
+- **Why:** Deterministic lockfile (`uv.lock`), 10–100x faster installs, single tool for Python version + venv + packages.
+- **Trade-off:** Newer tool than `pip`, though now standard across modern US Python teams.
+
+## ADR-002: `AGENTS.md` + `ai/skills/` over tool-specific rule files
+- **Decision:** Keep all AI coding rules in `AGENTS.md` with modular skills in `ai/skills/`.
+- **Why:** Open cross-tool standard; prevents rule drift between chat sessions and VS Code agents.
+- **Trade-off:** Some older VS Code extensions need a 1-line pointer file to `AGENTS.md`.
+
+## ADR-003: Modern LangChain + LangGraph over Pydantic AI
+- **Decision:** Use `langchain-core` + `langgraph` with Pydantic v2 `with_structured_output()` instead of `pydantic-ai`.
+- **Why:** Explicit state-graph control over the retrieval → extraction → deterministic-math pipeline, wide enterprise/large-cap adoption, and built-in path to checkpointing/human-in-the-loop without switching stacks.
+- **Trade-off:** Slightly more state-dictionary boilerplate and manual LLM mocking in unit tests compared to Pydantic AI's native `TestModel`.
+
+## ADR-004: Single Postgres (`pgvector`) + Redis (`noeviction`) in Docker Compose
+- **Decision:** Run `pgvector/pgvector:pg16` and `redis:7-alpine` (`--maxmemory-policy noeviction`) bound to `127.0.0.1` with healthchecks.
+- **Why:** One database handles relational metadata, full-text search, and vectors without sync bugs; `noeviction` prevents Redis from silently dropping queued job state; `127.0.0.1` avoids exposing local services on LAN.
+- **Trade-off:** Dedicated vector DBs scale independently at massive vector counts; Postgres requires more tuning past tens of millions of vectors.
+
+## ADR-005: Split `ExtractedMetric` / `ComputedMetric` with Cross-Field Grounding Invariants
+- **Decision:** Use Pydantic v2 `extra="forbid"`, `frozen=True`, `allow_inf_nan=False`, and `@model_validator` requiring citations for `found` metrics; keep `float` at the LLM boundary and `Decimal` for Python math.
+- **Why:** Prevents LLM arithmetic and un-cited hallucinations at the contract layer while avoiding JSON Schema incompatibilities some LLM APIs hit with `Decimal`.
+- **Trade-off:** Stricter validation increases schema retry pressure if prompts are ambiguous.
+
+## ADR-006: `asyncpg` + Raw Parameterized SQL (`schema.sql`) over ORM
+- **Decision:** Use `asyncpg` connection pooling with plain SQL (`app/core/schema.sql`) instead of SQLAlchemy ORM or `psycopg` v3 async.
+- **Why:** Works natively on Windows `ProactorEventLoop` and Linux without event-loop workarounds; full control over `pgvector` HNSW indexes, generated `tsvector` GIN columns, and idempotency constraints.
+- **Trade-off:** More manual SQL and explicit migrations compared to SQLAlchemy + Alembic (migrations can be added once schema stabilizes).
+
+## ADR-007: Hybrid-Search Schema (`HNSW` + Generated `tsvector` GIN) with `vector(384)`
+- **Decision:** Store `embedding vector(384)` (matching `BAAI/bge-small-en-v1.5`) alongside a stored generated `tsvector` column and `content_sha256 UNIQUE` on `documents`.
+- **Why:** Combines semantic similarity with exact financial term matching (`EBITDA`, `FY26`), prevents duplicate ingestion of identical PDFs, and works on an empty table (`HNSW` vs `IVFFlat`).
+- **Trade-off:** Changing embedding model dimension requires altering the column and re-embedding chunks; `HNSW` uses more RAM than `IVFFlat`.
+
+## ADR-008: Local Docling (`do_ocr=False` Default) + Table-Aware Chunking + Internal Dataclasses
+- **Decision:** Parse PDFs locally with Docling (lazy-imported, `do_table_structure=True`, `do_ocr=False` default), represent internal pipeline structs with `@dataclass(frozen=True, slots=True)`, keep tables as isolated intact chunks, and never merge prose across pages or sections.
+- **Why:** Zero API cost, column-aligned Markdown tables for financial numbers, fast `pytest`/startup via lazy imports, and honest 1-to-1 `page_number` citations.
+- **Trade-off:** Higher RAM/CPU cost than `pypdf`; scanned image PDFs require `--ocr`; very large multi-page tables are not yet split by row with repeated headers.
