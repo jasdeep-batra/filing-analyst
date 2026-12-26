@@ -47,3 +47,13 @@
 - **Decision:** Run vector similarity (`vector_candidates` CTE using pure `ORDER BY <=> LIMIT`) and keyword search (`websearch_to_tsquery` + `ts_rank_cd`) in one Postgres CTE query, fused via `FULL OUTER JOIN` Reciprocal Rank Fusion (`k=60`).
 - **Why:** Combines semantic recall with exact filing jargon (`FY27`, `Note 14`), avoids adding incompatible score scales, preserves HNSW index scan planning, and returns only `top_k` chunk payloads over the wire.
 - **Trade-off:** `websearch_to_tsquery` still ANDs unquoted words, so very long conversational queries rely mostly on the vector leg. No cross-encoder reranker yet (can layer over top RRF hits if evals warrant it).
+
+## ADR-011: Pure Python `Decimal` Math Engine (`ROUND_HALF_UP`) With Formula Audit Trail
+- **Decision:** Implement deterministic financial calculations (`pct_change`, `margin_pct`, `bps_change`, `ratio`) in `app/agent/math_tools.py` using Python's built-in `Decimal` (`ROUND_HALF_UP`), rejecting binary `float`, `bool`, and `NaN`/`Infinity`, and returning `MathResult` with an explicit substituted formula string.
+- **Why:** Prevents LLM arithmetic hallucinations and IEEE-754 binary float rounding drift while providing an auditable calculation trace for every derived metric.
+- **Trade-off:** Stricter input handling (`str`, `int`, or `Decimal` only) and using `abs(prior)` for negative-base percentage changes (whereas some analysts report `"N/M"` for loss-to-profit flips).
+
+## ADR-012: Bounded 4-Station LangGraph DAG + Native JSON Schema + Scale-Safe Math Execution
+- **Decision:** Wire a fixed 4-node LangGraph pipeline (`retrieve -> extract -> compute_math -> report`) using `ChatGoogleGenerativeAI.with_structured_output(..., method="json_schema")`, short-circuiting on 0 retrieved chunks, enforcing unit/scale equality before running `Decimal` math, and auditing cited page numbers against retrieved pages.
+- **Why:** Guarantees at most 1 LLM call per request, prevents mental-math hallucinations and 1,000x unit-mismatch bugs, keeps unit tests fast/offline via Protocols, and surfaces citation drift explicitly in `warnings`.
+- **Trade-off:** Single-pass retrieval cannot perform multi-hop follow-up searches yet (can later add one bounded conditional edge if evals show multi-hop misses).
