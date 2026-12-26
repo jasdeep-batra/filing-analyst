@@ -57,3 +57,8 @@
 - **Decision:** Wire a fixed 4-node LangGraph pipeline (`retrieve -> extract -> compute_math -> report`) using `ChatGoogleGenerativeAI.with_structured_output(..., method="json_schema")`, short-circuiting on 0 retrieved chunks, enforcing unit/scale equality before running `Decimal` math, and auditing cited page numbers against retrieved pages.
 - **Why:** Guarantees at most 1 LLM call per request, prevents mental-math hallucinations and 1,000x unit-mismatch bugs, keeps unit tests fast/offline via Protocols, and surfaces citation drift explicitly in `warnings`.
 - **Trade-off:** Single-pass retrieval cannot perform multi-hop follow-up searches yet (can later add one bounded conditional edge if evals show multi-hop misses).
+
+## ADR-013: FastAPI App Factory + `lifespan` Resource Pool + Streaming Upload Guard
+- **Decision:** Expose `GET /health`, `GET /documents`, `POST /documents/ingest`, and `POST /documents/{document_id}/analyze` via `create_app()` with a single `lifespan`-managed `asyncpg` pool, shared `FastEmbedder`, compiled LangGraph workflow, 64 KiB streaming PDF upload guard (50 MiB max), and explicit HTTP status mapping (`400`, `404`, `409`, `413`, `429`, `503`).
+- **Why:** Reuses warm DB/model resources across requests, prevents memory exhaustion on large uploads, translates upstream LLM congestion cleanly to `503`/`429`, and enables 100% offline FastAPI `TestClient` tests via `dependency_overrides`.
+- **Trade-off:** `/documents/ingest` currently executes inline rather than returning `202 Accepted` via a Redis background worker; fine for interactive single-filing demos and cleanly decoupleable later because `documents.status` already tracks the state machine.

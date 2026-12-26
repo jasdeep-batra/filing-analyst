@@ -23,6 +23,7 @@ Production-grade async Python backend that ingests financial filing PDFs (10-K/1
 - Ingest PDF into Postgres: `uv run python -m app.ingestion.ingest_cli <pdf> --company "<Name>" --type "<10-Q>" --period "<Period>"`
 - Hybrid search filings: `uv run python -m app.retrieval.search_cli "<query>" [--type table] [--top-k 5]`
 - Analyze filing (LangGraph + Gemini): `uv run python -m app.agent.analyze_cli "<question>" [--top-k 5]`
+- Run FastAPI server locally: `uv run uvicorn app.main:app --reload`
 
 ## Modular Skills (Read When Relevant)
 Before editing code in a specific domain, read the matching skill file in `ai/skills/`:

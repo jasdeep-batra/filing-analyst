@@ -10,6 +10,7 @@ requires-python = ">=3.12"
 dependencies = [
     "asyncpg>=0.32.0",
     "docling>=2.159.2",
+    "fastapi>=0.168.5",
     "fastembed>=0.10.0",
     "langchain-core>=1.9.6",
     "langchain-google-genai>=4.6.1",
@@ -17,10 +18,13 @@ dependencies = [
     "pgvector>=0.5.1",
     "pydantic>=2.14.4",
     "pydantic-settings>=2.16.4",
+    "python-multipart>=0.0.37",
+    "uvicorn>=0.58.0",
 ]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
@@ -34,6 +38,10 @@ pythonpath = ["."]
 [tool.ruff]
 line-length = 88
 target-version = "py312"
+src = ["."]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "DTZ"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]
